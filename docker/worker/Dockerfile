@@ -19,7 +19,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/root/.cache/pip \
     --mount=type=bind,source=docker/worker/packs,target=/packs \
-    /packs/core.sh
+    /packs/core.sh && \
+    mkdir -p /etc/scoringengine/keys && \
+    chown -R engine:engine /etc/scoringengine && \
+    chmod 700 /etc/scoringengine/keys
 
 FROM core-deps AS db-deps
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \

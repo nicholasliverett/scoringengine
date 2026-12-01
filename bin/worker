@@ -4,6 +4,7 @@ import os
 
 from scoring_engine.celery_app import celery_app
 from scoring_engine.config import config
+from scoring_engine.engine.worker_keys import install_scoring_keys
 from scoring_engine.logger import logger
 from scoring_engine.version import version
 from scoring_engine.worker_packs import parse_packs, worker_queues
@@ -31,4 +32,5 @@ celery_args.append("--queues={0}".format(",".join(queues)))
 logger.info(
     "Starting Worker v.{0} (packs: {1}) monitoring queues: {2}".format(version, config.worker_packs, ", ".join(queues))
 )
+install_scoring_keys()
 celery_app.worker_main(argv=celery_args)

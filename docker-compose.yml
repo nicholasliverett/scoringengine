@@ -148,6 +148,8 @@ services:
     environment:
       - SCORINGENGINE_VERSION
       - DISPLAY=:1
+    volumes:
+      - ${SCORING_KEYS_DIR:-/home/user/3570-threat-hunting-final/scoring/keys}:/run/scoringengine-keys:ro
     privileged: true
   worker-db:
     <<: *worker
