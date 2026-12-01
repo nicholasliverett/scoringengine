@@ -37,7 +37,7 @@ def print_step(step, status, detail=""):
 def check_reachable(host, port):
     """Test TCP connectivity to the host."""
     try:
-        sock = socket.create_connection((host, port), timeout=10)
+        sock = socket.create_connection((host, port), timeout=3)
         sock.close()
         return True, None
     except socket.timeout:
@@ -59,7 +59,7 @@ def connect_ssh(host, port, username, password):
             username=username,
             password=password,
             look_for_keys=False,
-            timeout=15,
+            timeout=4,
         )
         return client, None
     except paramiko.AuthenticationException:
@@ -72,7 +72,7 @@ def connect_ssh(host, port, username, password):
 
 def execute_command(client, command):
     """Execute a command and return (stdout, stderr, exit_code)."""
-    client_stdin, client_stdout, client_stderr = client.exec_command(command, timeout=15)
+    client_stdin, client_stdout, client_stderr = client.exec_command(command, timeout=4)
     exit_code = client_stdout.channel.recv_exit_status()
     stdout_output = "".join(client_stdout.readlines())
     stderr_output = "".join(client_stderr.readlines())

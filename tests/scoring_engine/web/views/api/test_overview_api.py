@@ -154,6 +154,8 @@ class TestOverviewAPI:
         assert data["number"] == 3
         assert data["round_start"] != ""
         assert data["engine_paused"] is False
+        assert data["server_time"] is not None
+        assert datetime.fromisoformat(data["server_time"]).tzinfo is not None
 
     # --- /api/overview/data ---
 

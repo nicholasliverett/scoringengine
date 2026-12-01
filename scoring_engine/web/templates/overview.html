@@ -12,9 +12,9 @@
     <div id="exam-next-check" class="text-muted mb-3" role="status">Loading engine check schedule…</div>
     <h2 class="section-header">Latest Check Status</h2>
     <div class="text-muted mb-3">
-        <div><strong>Service checks:</strong> Pass means the service is responding; fail means it may be stopped or unreachable.</div>
-        <div><strong>Threat checks:</strong> Pass means the threat condition is gone; fail means it is still present.</div>
-        <div>Threat points show earned out of the maximum. A service that is down subtracts its penalty from your total. Results update after the next completed engine check.</div>
+        <div><strong>Service checks:</strong> Pass means the service is responding.</div>
+        <div><strong>Threat checks:</strong> Pass means the threat condition is gone.</div>
+        <div>Results update after the next completed engine check.</div>
     </div>
     <div class="chart-card" style="padding:0; overflow:hidden;">
         <table class="table table-sm overview-matrix mb-0">
@@ -25,15 +25,25 @@
     <script>
       var examNextRoundAt = null;
       var examNextRoundStatus = 'waiting';
-      var examCurrentRound = 0;
+      var examCurrentRound = null;
       var examTargetRoundTime = null;
+      var examServerOffsetMs = 0;
+      var examRefreshTimer = null;
+      var examRefreshInFlight = false;
+
+      function scheduleNextCheckRefresh(delayMs) {
+        if (examRefreshTimer) {
+          clearTimeout(examRefreshTimer);
+        }
+        examRefreshTimer = setTimeout(refreshNextCheck, Math.max(1000, delayMs));
+      }
 
       function renderNextCheck() {
         var message;
         if (examNextRoundStatus === 'paused') {
           message = 'The engine is paused. Checks will resume when the engine is unpaused.';
         } else if (examNextRoundStatus === 'running') {
-          message = 'The engine is running round ' + examCurrentRound + '. The next check time will appear when this round finishes.';
+          message = 'The engine is running round ' + (examCurrentRound || 0) + '. The next check time will appear when this round finishes.';
         } else if (examNextRoundStatus === 'waiting') {
           message = 'Waiting for the engine to start its first check round.';
         } else if (examNextRoundStatus !== 'scheduled' || !examNextRoundAt) {
@@ -43,7 +53,8 @@
           if (Number.isNaN(next.getTime())) {
             message = 'The next check time is currently unavailable.';
           } else {
-            var seconds = Math.max(0, Math.ceil((next.getTime() - Date.now()) / 1000));
+            var nowMs = Date.now() + examServerOffsetMs;
+            var seconds = Math.max(0, Math.ceil((next.getTime() - nowMs) / 1000));
             if (seconds === 0) {
               message = 'The next check round is due to start.';
             } else {
@@ -55,16 +66,47 @@
       }
 
       function refreshNextCheck() {
+        if (examRefreshInFlight) {
+          return;
+        }
+        examRefreshInFlight = true;
         $.getJSON('/api/overview/get_round_data').done(function(data) {
+          var previousRound = examCurrentRound;
+          var newRound = data.number || 0;
+          if (data.server_time) {
+            var serverMs = Date.parse(data.server_time);
+            if (!Number.isNaN(serverMs)) {
+              examServerOffsetMs = serverMs - Date.now();
+            }
+          }
           examNextRoundAt = data.next_round_at;
           examNextRoundStatus = data.next_round_status;
-          examCurrentRound = data.number || 0;
+          examCurrentRound = newRound;
           examTargetRoundTime = data.target_round_time;
           var frequencyMessage = examTargetRoundTime
             ? 'Check rounds are expected every ' + examTargetRoundTime + ' seconds.'
             : 'Check round interval is currently unavailable.';
           ScoringEngineUtils.setText(document.getElementById('exam-round-frequency'), frequencyMessage);
           renderNextCheck();
+          if (previousRound !== null && newRound !== previousRound) {
+            refreshExamSummary();
+          }
+          if (examNextRoundStatus === 'scheduled' && examNextRoundAt) {
+            var remainingMs = Date.parse(examNextRoundAt) - (Date.now() + examServerOffsetMs);
+            if (!Number.isNaN(remainingMs) && remainingMs > 0) {
+              scheduleNextCheckRefresh(Math.min(15000, remainingMs + 1500));
+            } else {
+              scheduleNextCheckRefresh(2000);
+            }
+          } else if (examNextRoundStatus === 'running' || examNextRoundStatus === 'waiting') {
+            scheduleNextCheckRefresh(2000);
+          } else {
+            scheduleNextCheckRefresh(10000);
+          }
+        }).fail(function() {
+          scheduleNextCheckRefresh(5000);
+        }).always(function() {
+          examRefreshInFlight = false;
         });
       }
 
@@ -83,6 +125,10 @@
             $body.append($('<tr>').append($('<td>').attr('colspan', 4).addClass('text-muted').text('No checks configured')));
             return;
           }
+          function formatServicePoints(pointsEarned) {
+            var earned = Number(pointsEarned || 0);
+            return earned !== 0 ? earned.toLocaleString() : '-';
+          }
           findings.forEach(function(finding) {
             var icon, label, className;
             if (finding.passing === true) {
@@ -99,7 +145,7 @@
               .append($('<td>').text(finding.name))
               .append($('<td>').append($status))
               .append($('<td>').text(finding.category === 'service'
-                ? Number(finding.points_earned || 0).toLocaleString() + ' (−' + Number(finding.penalty || 0).toLocaleString() + ' when down)'
+                ? formatServicePoints(finding.points_earned)
                 : formatScore(finding.points_earned, finding.points_max))));
           });
         });
@@ -107,7 +153,6 @@
       refreshExamSummary();
       refreshNextCheck();
       setInterval(renderNextCheck, 1000);
-      setInterval(refreshNextCheck, 15000);
       setInterval(refreshExamSummary, 30000);
       ScoringEngineSSE.on('round_complete', function() {
         refreshExamSummary();

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import abort, jsonify, request
 from flask_login import current_user
@@ -158,6 +158,7 @@ def overview_get_round_data():
         "next_round_at": next_round_at,
         "next_round_status": next_round_status,
         "target_round_time": interval if interval > 0 else None,
+        "server_time": datetime.now(timezone.utc).isoformat(),
     }
     return jsonify(data)
 
