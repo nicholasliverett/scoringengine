@@ -6,7 +6,7 @@ set -eu
 apt-get update
 apt-get install -y --no-install-recommends \
   apt-transport-https curl dnsutils gpg iproute2 iputils-ping ldap-utils \
-  medusa netcat-openbsd nfs-common openvpn sudo
+  medusa netcat-openbsd nfs-common openssh-client openvpn sudo
 pip install -I \
   "paramiko==3.5.0" \
   "pywinrm>=0.5.0,<0.6" \
