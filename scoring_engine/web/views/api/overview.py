@@ -10,6 +10,7 @@ from scoring_engine.datetime_utils import ensure_utc_aware
 from scoring_engine.db import db
 from scoring_engine.models.check import Check
 from scoring_engine.models.exam_credential import ExamParticipation
+from scoring_engine.models.kb import KB
 from scoring_engine.models.round import Round
 from scoring_engine.models.score_adjustment import ScoreAdjustment
 from scoring_engine.models.service import Service
@@ -135,13 +136,21 @@ def overview_get_round_data():
     except (TypeError, ValueError):
         interval = 0
 
+    latest_kb = db.session.query(KB).filter_by(name="task_ids").order_by(KB.round_num.desc()).first()
+    in_progress_round = latest_kb.round_num if latest_kb and latest_kb.round_num and latest_kb.round_num > number else None
+
     next_round_at = None
+    running_round = None
     if engine_paused:
         next_round_status = "paused"
+    elif in_progress_round is not None:
+        next_round_status = "running"
+        running_round = in_progress_round
     elif round_obj is None:
         next_round_status = "waiting"
     elif round_obj.round_end is None:
         next_round_status = "running"
+        running_round = number
     else:
         if interval <= 0:
             next_round_status = "unknown"
@@ -154,6 +163,7 @@ def overview_get_round_data():
     data = {
         "round_start": round_start,
         "number": number,
+        "running_round": running_round,
         "engine_paused": engine_paused,
         "next_round_at": next_round_at,
         "next_round_status": next_round_status,

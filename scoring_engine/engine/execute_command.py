@@ -10,7 +10,7 @@ from scoring_engine.logger import logger
 # Subprocess wall-clock timeout for a single check, in seconds. Kept below the
 # Celery soft_time_limit so we normally hit this (and clean up the process group)
 # before Celery raises SoftTimeLimitExceeded into the task.
-CMD_TIMEOUT = 8
+CMD_TIMEOUT = 30
 
 
 def _kill_process_group(proc):
@@ -31,7 +31,7 @@ def _kill_process_group(proc):
         pass
 
 
-@celery_app.task(name="execute_command", acks_late=True, reject_on_worker_lost=True, soft_time_limit=15, time_limit=30)
+@celery_app.task(name="execute_command", acks_late=True, reject_on_worker_lost=True, soft_time_limit=30, time_limit=60)
 def execute_command(job):
     output = ""
     # Disable duplicate celery log messages

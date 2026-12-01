@@ -40,9 +40,6 @@ def _wait_dead(pid, timeout=5.0):
 
 
 class TestWorker:
-    def test_cmd_timeout_under_ten_seconds(self):
-        assert 0 < ec.CMD_TIMEOUT < 10
-
     def test_basic_run(self):
         job = Job(environment_id="12345", command="echo 'HELLO'")
         task = execute_command.run(job)

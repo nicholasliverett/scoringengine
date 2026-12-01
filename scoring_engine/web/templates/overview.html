@@ -26,6 +26,7 @@
       var examNextRoundAt = null;
       var examNextRoundStatus = 'waiting';
       var examCurrentRound = null;
+      var examRunningRound = null;
       var examTargetRoundTime = null;
       var examServerOffsetMs = 0;
       var examRefreshTimer = null;
@@ -43,7 +44,7 @@
         if (examNextRoundStatus === 'paused') {
           message = 'The engine is paused. Checks will resume when the engine is unpaused.';
         } else if (examNextRoundStatus === 'running') {
-          message = 'The engine is running round ' + (examCurrentRound || 0) + '. The next check time will appear when this round finishes.';
+          message = 'The engine is running round ' + (examRunningRound || examCurrentRound || 0) + '. The next check time will appear when this round finishes.';
         } else if (examNextRoundStatus === 'waiting') {
           message = 'Waiting for the engine to start its first check round.';
         } else if (examNextRoundStatus !== 'scheduled' || !examNextRoundAt) {
@@ -56,7 +57,7 @@
             var nowMs = Date.now() + examServerOffsetMs;
             var seconds = Math.max(0, Math.ceil((next.getTime() - nowMs) / 1000));
             if (seconds === 0) {
-              message = 'The next check round is due to start.';
+              message = 'Check round in progress.';
             } else {
               message = 'Next round expected in ' + seconds + ' seconds.';
             }
@@ -82,6 +83,7 @@
           examNextRoundAt = data.next_round_at;
           examNextRoundStatus = data.next_round_status;
           examCurrentRound = newRound;
+          examRunningRound = data.running_round || newRound;
           examTargetRoundTime = data.target_round_time;
           var frequencyMessage = examTargetRoundTime
             ? 'Check rounds are expected every ' + examTargetRoundTime + ' seconds.'

@@ -157,6 +157,23 @@ class TestOverviewAPI:
         assert data["server_time"] is not None
         assert datetime.fromisoformat(data["server_time"]).tzinfo is not None
 
+    def test_get_round_data_reports_running_when_kb_ahead_of_round(self):
+        from scoring_engine.models.kb import KB
+
+        now = datetime.now(timezone.utc)
+        round_obj = Round(number=12, round_start=now - timedelta(seconds=60), round_end=now - timedelta(seconds=10))
+        db.session.add(round_obj)
+        db.session.add(KB(name="task_ids", value="{}", round_num=13))
+        db.session.commit()
+
+        resp = self.client.get("/api/overview/get_round_data")
+        assert resp.status_code == 200
+        data = resp.json
+        assert data["number"] == 12
+        assert data["running_round"] == 13
+        assert data["next_round_status"] == "running"
+        assert data["next_round_at"] is None
+
     # --- /api/overview/data ---
 
     def test_overview_data_empty(self):

@@ -162,6 +162,7 @@ def test_blue_portal_hides_scoreboard_and_service_apis(blue_login):
     assert b"formatServicePoints" in overview.data
     assert b"scheduleNextCheckRefresh" in overview.data
     assert b"examServerOffsetMs" in overview.data
+    assert b"Check round in progress." in overview.data
     assert b"when down" not in overview.data
     assert b"Stats</a>" not in overview.data
     assert client.get("/scoreboard").status_code == 302
