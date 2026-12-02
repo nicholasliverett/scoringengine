@@ -109,7 +109,7 @@ def _csv_cell(value):
 def admin_exam_grades_csv():
     if not current_user.is_white_team:
         return jsonify({"error": "forbidden"}), 403
-    sheet = grade_sheet(db.session)
+    sheet = grade_sheet(db.session, include_history=True)
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer)
     writer.writerow(["Team", "Attendance", *[_csv_cell(name) for name in sheet["columns"]], "Total", "Max"])

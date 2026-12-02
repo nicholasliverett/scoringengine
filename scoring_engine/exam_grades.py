@@ -7,12 +7,17 @@ nothing: each one subtracts half of a threat's share while its latest result is
 down. Totals never go below zero.
 """
 
+from collections import defaultdict
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.sql import func
 
 from scoring_engine.config import config
+from scoring_engine.engine.basic_check import CHECK_TIMED_OUT_TEXT
 from scoring_engine.models.check import Check
 from scoring_engine.models.exam_credential import ExamParticipation
+from scoring_engine.models.round import Round
 from scoring_engine.models.score_adjustment import ScoreAdjustment
 from scoring_engine.models.service import Service
 from scoring_engine.models.setting import Setting
@@ -141,10 +146,60 @@ def _up_down(passing):
     return "Up" if passing else "Down"
 
 
-def grade_sheet(session):
-    """Return the white-team grid: real check names, Up/Down values, and totals."""
+def _recent_check_histories(session, team_ids):
+    if not team_ids:
+        return {}
+    # Anchor to the last finished round so the window doesn't drift after scoring stops.
+    last_round_end = session.query(func.max(Round.round_end)).scalar()
+    if last_round_end is None:
+        return {}
+
+    # A service can have multiple checks in a round. Use the highest completed
+    # check ID per round, consistent with the grade's latest-result rule.
+    recent_checks = (
+        session.query(func.max(Check.id).label("check_id"))
+        .select_from(Round)
+        .join(Check, Check.round_id == Round.id)
+        .join(Service, Service.id == Check.service_id)
+        .filter(
+            Round.round_end.between(last_round_end - timedelta(minutes=10), last_round_end),
+            Service.team_id.in_(team_ids),
+            Check.completed.is_(True),
+        )
+        .group_by(Check.service_id, Check.round_id)
+        .subquery()
+    )
+    results = (
+        session.query(Check.service_id, Check.result, Check.reason)
+        .join(recent_checks, recent_checks.c.check_id == Check.id)
+        .order_by(Check.id)
+        .all()
+    )
+    histories = defaultdict(list)
+    for service_id, passed, reason in results:
+        if reason == CHECK_TIMED_OUT_TEXT:
+            histories[service_id].append("T")
+        elif passed is not None:
+            histories[service_id].append("P" if passed else "F")
+    return histories
+
+
+def _check_cell(check, histories):
+    status = _up_down(check["passing"])
+    history = histories.get(check["service_id"])
+    if not status or not history:
+        return status
+    last_five = "".join(history[-5:])
+    counts = " ".join(f"{history.count(code)}{code}" for code in "PFT")
+    return f"{status} [{last_five}] {counts}"
+
+
+def grade_sheet(session, *, include_history=False):
+    """Return the white-team grid, optionally with check history for the CSV."""
     teams = session.query(Team).filter(Team.color == "Blue").order_by(Team.id).all()
-    grades = team_grades(session, [team.id for team in teams])
+    team_ids = [team.id for team in teams]
+    grades = team_grades(session, team_ids)
+    histories = _recent_check_histories(session, team_ids) if include_history else {}
 
     columns = []
     for team in teams:
@@ -159,7 +214,7 @@ def grade_sheet(session):
         grade = grades[team.id]
         values = {}
         for check in grade["checks"]:
-            values[check["name"]] = _up_down(check["passing"])
+            values[check["name"]] = _check_cell(check, histories)
             if check["category"] == "service":
                 service_penalties.add(check["penalty"])
             else:

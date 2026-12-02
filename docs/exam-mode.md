@@ -59,8 +59,17 @@ should pass while the service is reachable.
 
 White team can open Admin, Exam Grades. It lists every Blue team with
 attendance and each check by its real name as `Up`, `Down`, or blank when no
-check has finished, plus the total out of 100. **Download CSV** exports that
-same grid.
+check has finished, plus the total out of 100. **Download CSV** keeps the
+same columns and adds history to each check cell, e.g. `Down [PPPPT] 9P 0F 1T`.
+`Down` is the stored grade status. The letters show up to five results, oldest
+first; the labeled counts cover the 10 minutes ending at the latest finished
+scoring round. `P` = pass, `F` = fail, and `T` = recorded timeout. Only the latest
+completed result for each check in each round is counted; missing results are
+not counted. If the window has no results for a check, its cell keeps just the
+stored status (or stays blank if it has never completed).
+
+History does not change the grade. Download after the intended final round
+finishes and before any further rounds are scored to capture the exam snapshot.
 
 Set attendance (0 to 100) on that page. Saving it changes the split for every
 team and updates the credit already awarded to teams that have logged in.

@@ -2,10 +2,12 @@
 
 import csv
 import io
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from scoring_engine.db import db
+from scoring_engine.engine.basic_check import CHECK_TIMED_OUT_TEXT
 from scoring_engine.exam_grades import get_attendance_points
 from scoring_engine.models.exam_credential import ExamParticipation
 from scoring_engine.models.score_adjustment import ScoreAdjustment
@@ -107,6 +109,43 @@ class TestExamGradesWhite:
             ["Team", "Attendance", "SSH", "'=Rogue Key", "Total", "Max"],
             ["Blue Team", "Up", "Down", "Up", "85", "100"],
         ]
+
+    def test_csv_includes_last_five_results_and_labeled_ten_minute_counts(self):
+        self.client.post("/api/admin/exam/attendance", json={"points": 70})
+        end = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        ssh = self.data["ssh"]
+        threat = self.data["threat"]
+        missing = Service(name="HTTP", exam_display="name", team=ssh.team, check_name="HTTPCheck", host="h")
+        db.session.add(missing)
+
+        old_round = make_round(number=2, round_end=end - timedelta(minutes=10, seconds=1))
+        make_check(service=ssh, round_obj=old_round, result=False)
+        make_check(service=threat, round_obj=old_round, result=False)
+        for number, minutes_ago in enumerate((10, 6, 5, 4, 3, 2, 1, 0), start=3):
+            rnd = make_round(number=number, round_end=end - timedelta(minutes=minutes_ago))
+            make_check(service=threat, round_obj=rnd, result=number % 2 == 1)
+            if minutes_ago:
+                make_check(service=ssh, round_obj=rnd, result=True)
+            else:
+                # Count only the latest result for a check that ran twice in the same round.
+                make_check(service=ssh, round_obj=rnd, result=False)
+                timeout = make_check(service=ssh, round_obj=rnd, result=False)
+                timeout.reason = CHECK_TIMED_OUT_TEXT
+
+        unfinished_round = make_round(number=11)
+        pending = make_check(service=ssh, round_obj=unfinished_round, result=True)
+        pending.completed = False
+        db.session.commit()
+
+        response = self.client.get("/api/admin/exam/grades.csv")
+        assert response.status_code == 200
+        assert list(csv.reader(io.StringIO(response.get_data(as_text=True)))) == [
+            ["Team", "Attendance", "SSH", "'=Rogue Key", "HTTP", "Total", "Max"],
+            ["Blue Team", "Up", "Down [PPPPT] 7P 0F 1T", "Down [FPFPF] 4P 4F 0T", "", "55", "100"],
+        ]
+        row = self.client.get("/api/admin/exam/grades").get_json()["rows"][0]
+        assert row["checks"] == {"SSH": "Down", "=Rogue Key": "Down", "HTTP": ""}
+        assert row["total"] == 55
 
     def test_saving_attendance_updates_existing_award(self):
         response = self.client.post("/api/admin/exam/attendance", json={"points": "50"})
