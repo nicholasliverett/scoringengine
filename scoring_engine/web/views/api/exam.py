@@ -45,7 +45,10 @@ def _own_exam_summary(team_id):
             label = check["name"]
         else:
             label_counts[check["exam_display"]] += 1
-            label = f"{check['exam_display'].title()} {label_counts[check['exam_display']]}"
+            if check["passing"] is True:
+                label = check["name"]
+            else:
+                label = f"{check['exam_display'].title()} {label_counts[check['exam_display']]}"
         category_scores[category]["max"] += check["points_max"]
         category_scores[category]["earned"] += check["points_earned"]
         finding = {

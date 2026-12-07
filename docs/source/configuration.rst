@@ -126,10 +126,13 @@ Use these values:
 
 * ``name`` displays the configured service name and makes it a service
   penalty: it earns nothing, and subtracts half of a threat while it is down.
-* ``finding`` displays an anonymous ``Finding N`` label and counts points as
-  Threat check points. This is the default when the field is omitted.
-* ``threat`` displays an anonymous ``Threat N`` label and also counts points
-  as Threat check points.
+* ``finding`` displays an anonymous ``Finding N`` label while failing or
+  unchecked, reveals the configured service name while its latest check is
+  passing, and counts points as Threat check points. This is the default when
+  the field is omitted.
+* ``threat`` displays an anonymous ``Threat N`` label while failing or
+  unchecked, reveals the configured service name while its latest check is
+  passing, and also counts points as Threat check points.
 
 The field belongs on each service entry. Updating ``bin/competition.yaml``
 affects a newly initialized database; an existing database must have its

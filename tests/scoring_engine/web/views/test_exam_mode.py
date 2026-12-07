@@ -104,6 +104,56 @@ def test_exam_stats_show_configured_labels_and_latest_check_scores(blue_login, d
     assert "Sensitive User Check" not in response_text
 
 
+def test_exam_threats_reveal_name_while_passing_and_keep_order(blue_login, db_session):
+    from tests.scoring_engine.factories import make_check, make_round
+
+    client, teams = blue_login
+    team = teams["blue_team"]
+    ssh = Service(name="SSH", exam_display="name", team=team, check_name="SSHCheck", host="exam-host", points=100)
+    threat1 = Service(name="Rogue SSH Key", exam_display="threat", team=team, check_name="SSHCheck", host="exam-host")
+    threat2 = Service(name="Netcat Backdoor", exam_display="threat", team=team, check_name="AgentCheck", host="exam-host")
+    finding1 = Service(name="Unauthorized Sudoer", exam_display="finding", team=team, check_name="AgentCheck", host="exam-host")
+    db.session.add_all([ssh, threat1, threat2, finding1])
+    db.session.commit()
+
+    round1 = make_round(number=1)
+    make_check(service=ssh, round_obj=round1, result=True)
+    make_check(service=threat1, round_obj=round1, result=False)
+    make_check(service=threat2, round_obj=round1, result=True)
+    make_check(service=finding1, round_obj=round1, result=False)
+
+    response = client.get("/api/exam/summary")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert [(row["name"], row["category_label"], row["passing"]) for row in data["findings"]] == [
+        ("SSH", "Service", True),
+        ("Threat 1", "Threat", False),
+        ("Netcat Backdoor", "Threat", True),
+        ("Finding 1", "Threat", False),
+    ]
+    text = response.get_data(as_text=True)
+    assert "Rogue SSH Key" not in text
+    assert "Unauthorized Sudoer" not in text
+
+    # When threat2 fails again later, it reverts to Threat 2 (and order stays identical).
+    round2 = make_round(number=2)
+    make_check(service=ssh, round_obj=round2, result=True)
+    make_check(service=threat1, round_obj=round2, result=True)
+    make_check(service=threat2, round_obj=round2, result=False)
+    make_check(service=finding1, round_obj=round2, result=True)
+
+    response = client.get("/api/exam/summary")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert [(row["name"], row["category_label"], row["passing"]) for row in data["findings"]] == [
+        ("SSH", "Service", True),
+        ("Rogue SSH Key", "Threat", True),
+        ("Threat 2", "Threat", False),
+        ("Unauthorized Sudoer", "Threat", True),
+    ]
+    assert "Netcat Backdoor" not in response.get_data(as_text=True)
+
+
 def test_concurrent_flag_uploads_award_once(app, db_session):
     team = Team(name="Concurrent Exam Team", color="Blue")
     db.session.add(team)

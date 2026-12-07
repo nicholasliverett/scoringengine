@@ -19,14 +19,18 @@ Set `exam_display` on each service in `competition.yaml` to control its overview
 label and score category:
 
 - `name` shows the configured service name and makes it a service penalty.
-- `finding` shows an anonymous `Finding N` label and counts its points under
-  Threats.
-- `threat` shows an anonymous `Threat N` label and counts its points under
-  Threats.
+- `finding` shows an anonymous `Finding N` label while failing or unchecked,
+  shows the configured service name while its latest check is passing, and
+  counts its points under Threats.
+- `threat` shows an anonymous `Threat N` label while failing or unchecked,
+  shows the configured service name while its latest check is passing, and
+  counts its points under Threats.
 
-The default is `finding`, which keeps existing configurations anonymous. The
-overview shows earned/max points for the total and each threat, and the points
-currently lost to down services; the total includes the attendance credit.
+The default is `finding`, which keeps failing/unchecked items anonymous while
+revealing each check's configured name as it passes (and hiding it again if the
+check later fails). The overview shows earned/max points for the total and each
+threat, and the points currently lost to down services; the total includes the
+attendance credit.
 
 ## Exam grade out of 100
 
